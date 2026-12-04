@@ -3,11 +3,19 @@
 The menu is a drawer that slides in from the left when you tap the list icon under
 the profile picture (home screen, top-left). Since 2026-12-03 it lists Transfer
 Server, Backpack, Mail, Tasks, Black Market, Ranking, Friends, Video, then Log In
-(cut off behind the X bar at the bottom until the list is scrolled), and more
-below; the list scrolls. Before that, Transfer Server wasn't there and every item
+(cut off behind the X bar at the bottom until the list is scrolled) and Settings.
+The list scrolls 137px at most: one drag shows Mail to Settings, Log In at y 745.
+Before that, Transfer Server wasn't there and every item
 sat one row (~80px) higher, so items are found by their labels, not tapped at
 fixed spots. It's the base for menu chores: each starts with the drawer open,
 opens its item, and comes back to the drawer again.
+
+Scrolling (tested live 2026-12-03): press, hold 0.5s, then drag (user). A drag
+that moves at once can open the row it starts on instead (it opened Friends, and
+the Black Market, nothing bought). The wheel does nothing. So the drags start on
+rows that only open a screen if that happens (Friends / Log In going down, Tasks
+/ Ranking going up, never Transfer Server or Black Market), and a drag that left
+the drawer stops the chore.
 """
 
 from __future__ import annotations
@@ -23,11 +31,13 @@ DRAWER_BOTTOM = 0.86    # a label lower than this is behind the X bar at the bot
 ITEM_X = 0.28           # tap an item on its label
 # The items' labels, lower case. Two of them in view = the drawer is open.
 NAMES = ("transfer server", "backpack", "mail", "tasks", "black market", "ranking",
-         "friends", "video", "log in")
-SHOW_LOWER = (Rel(ITEM_X, 0.75), Rel(ITEM_X, 0.45))   # finger up: lower items show
-SHOW_UPPER = (Rel(ITEM_X, 0.45), Rel(ITEM_X, 0.75))
-# Each direction twice: the first drag can just bring the game window forward.
-DRAGS = (None, SHOW_LOWER, SHOW_LOWER, SHOW_UPPER, SHOW_UPPER)
+         "friends", "video", "log in", "settings")
+# Finger up, lower items show: starts on Friends (top) / Log In (scrolled).
+SHOW_LOWER = (Rel(ITEM_X, 0.75), Rel(ITEM_X, 0.45))
+# Finger down, upper items show: starts on Tasks (top) / Ranking (scrolled).
+SHOW_UPPER = (Rel(ITEM_X, 0.52), Rel(ITEM_X, 0.82))
+DRAG_HOLD = 0.5         # user: press, hold, then drag
+DRAGS = (None, SHOW_LOWER, SHOW_UPPER)  # one drag reaches either end
 
 
 def drawer_items(frame) -> dict[str, float]:
@@ -70,8 +80,12 @@ class MenuTask(ScreenTask):
             if drag:
                 ctx.log.info("%s: %s isn't in view -> scroll the menu", self.name,
                              item.title())
-                ctx.drag_rel(*drag)
+                ctx.drag_rel(*drag, hold=DRAG_HOLD)
                 if wait(ctx, 1.0):
+                    return False
+                if not on_menu(ctx.frame()):
+                    ctx.log.warning("%s: the drag opened something instead of "
+                                    "scrolling the menu", self.name)
                     return False
             y = drawer_items(ctx.frame()).get(item)
             if y is not None and y <= DRAWER_BOTTOM:

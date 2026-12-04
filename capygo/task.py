@@ -192,8 +192,11 @@ class Context:
 
         move_screen(*self.window.to_screen(rel))
 
-    def drag_rel(self, start: Rel, end: Rel, steps: int = 25, duration: float = 0.6) -> None:
-        """Click-and-drag between two window-relative points (e.g. to scroll a list)."""
+    def drag_rel(self, start: Rel, end: Rel, steps: int = 25, duration: float = 0.6,
+                 hold: float = 0.15) -> None:
+        """Click-and-drag between two window-relative points (e.g. to scroll a list).
+        `hold`: seconds pressed before moving (the menu drawer needs 0.5s, or a drag
+        can open the row it starts on)."""
         b = self.window.bounds()
         x0, y0 = b.x + start.x * b.width, b.y + start.y * b.height
         x1, y1 = b.x + end.x * b.width, b.y + end.y * b.height
@@ -204,7 +207,7 @@ class Context:
         from .input import drag_screen
 
         self._focus_and_settle()
-        drag_screen(x0, y0, x1, y1, steps=steps, duration=duration)
+        drag_screen(x0, y0, x1, y1, steps=steps, duration=duration, hold_before=hold)
         self.log.debug("dragged screen (%.0f,%.0f)->(%.0f,%.0f)", x0, y0, x1, y1)
 
     def read_clipboard(self) -> str:
