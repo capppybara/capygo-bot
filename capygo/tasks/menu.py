@@ -1,11 +1,13 @@
 """Base class and shared helpers for menu chores (run by auto-menu / auto-daily).
 
 The menu is a drawer that slides in from the left when you tap the list icon under
-the profile picture (home screen, top-left). It lists Backpack, Mail, Tasks, Black
-Market, Ranking, Friends, Video, Log In, and more below (the list scrolls), with an
-X at the bottom (go_home's shared close-X sprite matches it). It's the base for
-menu chores: each starts with the drawer open, opens its item, and comes back to
-the drawer again.
+the profile picture (home screen, top-left). Since 2026-12-03 it lists Transfer
+Server, Backpack, Mail, Tasks, Black Market, Ranking, Friends, Video, then Log In
+(cut off behind the X bar at the bottom until the list is scrolled), and more
+below; the list scrolls. Before that, Transfer Server wasn't there and every item
+sat one row (~80px) higher, so items are found by their labels, not tapped at
+fixed spots. It's the base for menu chores: each starts with the drawer open,
+opens its item, and comes back to the drawer again.
 """
 
 from __future__ import annotations
@@ -13,27 +15,37 @@ from __future__ import annotations
 from ..geometry import Rel, RelRect
 from ..perception import ocr_lines
 from ..task import Context
-from .daily import ScreenTask, _crop, go_screen
+from .daily import ScreenTask, _crop, go_screen, wait
 
 MENU_BTN = Rel(0.162, 0.167)                    # list icon under the profile picture
-MENU_TOP = RelRect(0.20, 0.22, 0.28, 0.13)      # "Backpack", "Mail"
+DRAWER = RelRect(0.10, 0.20, 0.38, 0.70)        # the item labels (x 64-308, y 190-856)
+DRAWER_BOTTOM = 0.86    # a label lower than this is behind the X bar at the bottom
+ITEM_X = 0.28           # tap an item on its label
+# The items' labels, lower case. Two of them in view = the drawer is open.
+NAMES = ("transfer server", "backpack", "mail", "tasks", "black market", "ranking",
+         "friends", "video", "log in")
+SHOW_LOWER = (Rel(ITEM_X, 0.75), Rel(ITEM_X, 0.45))   # finger up: lower items show
+SHOW_UPPER = (Rel(ITEM_X, 0.45), Rel(ITEM_X, 0.75))
+# Each direction twice: the first drag can just bring the game window forward.
+DRAGS = (None, SHOW_LOWER, SHOW_LOWER, SHOW_UPPER, SHOW_UPPER)
 
-# The drawer's items, top to bottom, before any scrolling (from a screenshot; not
-# tapped yet). More items sit below Log In.
-ITEMS = {"backpack": Rel(0.28, 0.251),
-         "mail": Rel(0.28, 0.335),
-         "tasks": Rel(0.28, 0.420),
-         "black market": Rel(0.28, 0.504),
-         "ranking": Rel(0.28, 0.588),
-         "friends": Rel(0.28, 0.672),
-         "video": Rel(0.28, 0.756),
-         "log in": Rel(0.28, 0.840)}
+
+def drawer_items(frame) -> dict[str, float]:
+    """The drawer's items in view: {label: its y (window-relative)}."""
+    h, w = frame.shape[:2]
+    _, y0, _, _ = DRAWER.to_pixels(w, h)
+    found: dict[str, float] = {}
+    for text, _, cy in ocr_lines(_crop(frame, DRAWER)):
+        line = text.lower().replace(" ", "")
+        for name in NAMES:
+            if name.replace(" ", "") in line:
+                found.setdefault(name, (y0 + cy) / h)
+    return found
 
 
 def on_menu(frame) -> bool:
-    """The menu drawer is open: its top items read Backpack and Mail."""
-    text = " ".join(t for t, _, _ in ocr_lines(_crop(frame, MENU_TOP))).lower()
-    return "backpack" in text and "mail" in text
+    """The menu drawer is open: two of its item labels read."""
+    return len(drawer_items(frame)) >= 2
 
 
 def go_menu(ctx: Context) -> bool:
@@ -47,8 +59,22 @@ class MenuTask(ScreenTask):
     go_base = staticmethod(go_menu)
 
     def open_item(self, ctx: Context, item: str) -> bool:
-        """Tap one of the drawer's items (an ITEMS key)."""
-        if not ctx.dry_run and not on_menu(ctx.frame()):
+        """Tap one of the drawer's items (a NAMES label), found by its label and
+        scrolling the list when it's out of view or behind the X bar."""
+        if ctx.dry_run:
+            return self.tap(ctx, Rel(ITEM_X, 0.5), item.title())
+        if not on_menu(ctx.frame()):
             ctx.log.warning("%s: the menu isn't open", self.name)
             return False
-        return self.tap(ctx, ITEMS[item], item.title())
+        for drag in DRAGS:
+            if drag:
+                ctx.log.info("%s: %s isn't in view -> scroll the menu", self.name,
+                             item.title())
+                ctx.drag_rel(*drag)
+                if wait(ctx, 1.0):
+                    return False
+            y = drawer_items(ctx.frame()).get(item)
+            if y is not None and y <= DRAWER_BOTTOM:
+                return self.tap(ctx, Rel(ITEM_X, y), item.title())
+        ctx.log.warning("%s: no %s on the menu", self.name, item.title())
+        return False

@@ -297,6 +297,11 @@ before each step: a reward with a tap above it, a panel with its X.
 | Black Market deals | Buys Silver Chest, Gold Chest, Pet Chest, Gold Key, Pet Egg and Gold Horseshoe only when their value tag is 40% or more, then claims the free gold at the bottom. |
 | Daily tasks claim | Opens Tasks and claims every finished daily task. Never taps Claim All. |
 
+Each menu chore finds its item in the drawer by the item's name, because the
+list changes (a Transfer Server row was added at the top on 2026-12-03, which
+moved everything down a row). An item cut off at the bottom, such as Log In
+now, gets the list scrolled first.
+
 ### Last
 
 | Chore | What it does |

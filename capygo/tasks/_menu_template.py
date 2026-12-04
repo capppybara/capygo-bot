@@ -32,7 +32,7 @@ class NewMenuChore(MenuTask):
     START_HINT = "Start on the main Adventure screen."
 
     def run_daily(self, ctx: Context) -> bool:
-        if not self.open_item(ctx, "mail"):   # a key of menu.ITEMS
+        if not self.open_item(ctx, "mail"):   # a menu.NAMES label
             return False
         if not ctx.dry_run and "title word" not in self.text_in(ctx, SCREEN_TITLE):
             ctx.log.warning("%s: the item did not open", self.name)
